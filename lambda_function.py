@@ -28,7 +28,7 @@ def lambda_handler(event, context):
 
         return response(200, {
             "status": "healthy",
-            "message": "Employee API is running. Github repo: https://github.com/aws-samples/lambda-employee-api"
+            "message": "Employee API is running. Github action triggered."
         })
 
     # ==========================================
