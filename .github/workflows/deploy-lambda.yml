@@ -18,7 +18,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       AWS_REGION: ${{ secrets.AWS_REGION }}
-      LAMBDA_FUNCTION_NAME: employee-api
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - directory: ap-southeast-2/employee-api
+            function_name: employee-api
+          - directory: ap-southeast-2/employee-basics
+            function_name: employee-basics
+          - directory: ap-southeast-2/employee-daily-summary
+            function_name: employee-daily-summary
+          - directory: ap-southeast-2/s3-event-processor
+            function_name: s3-event-processor
+          - directory: ap-southeast-2/upload-api-authorizer
+            function_name: upload-api-authorizer
 
     steps:
       - name: Check out repository
@@ -30,10 +43,14 @@ jobs:
           python-version: "3.12"
 
       - name: Check Python syntax
+        working-directory: ${{ matrix.directory }}
         run: python -m py_compile lambda_function.py
 
       - name: Package Lambda function
-        run: zip -j function.zip lambda_function.py
+        working-directory: ${{ matrix.directory }}
+        env:
+          FUNCTION_NAME: ${{ matrix.function_name }}
+        run: zip -qr "$RUNNER_TEMP/$FUNCTION_NAME.zip" . -x '__pycache__/*' '*.pyc'
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -43,12 +60,14 @@ jobs:
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Deploy Lambda code
+        env:
+          FUNCTION_NAME: ${{ matrix.function_name }}
         run: |
           aws lambda update-function-code \
-            --function-name "$LAMBDA_FUNCTION_NAME" \
-            --zip-file fileb://function.zip \
+            --function-name "$FUNCTION_NAME" \
+            --zip-file "fileb://$RUNNER_TEMP/$FUNCTION_NAME.zip" \
             --region "$AWS_REGION"
           aws lambda wait function-updated \
-            --function-name "$LAMBDA_FUNCTION_NAME" \
+            --function-name "$FUNCTION_NAME" \
             --region "$AWS_REGION"
 
